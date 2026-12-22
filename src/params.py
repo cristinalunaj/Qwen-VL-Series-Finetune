@@ -21,6 +21,7 @@ class ModelArguments:
     model_id: Optional[str] = field(default="Qwen/Qwen2-VL-7B-Instruct")
 
 
+
 @dataclass
 class CLSArguments(HFTrainingArguments):
     cache_dir: Optional[str] = field(default=None)
@@ -37,6 +38,7 @@ class CLSArguments(HFTrainingArguments):
     unfreeze_topk_vision: int = 0
     mlp_head_dim: Optional[int] = field(default=0)
     mlp_head_dropout: Optional[float] = field(default=0.0)
+    pooling: Optional[str] = field(default="lastHidden")
     
     loss_type : str = field(
         default="cross_entropy",

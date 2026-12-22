@@ -1,14 +1,17 @@
-import os
+import os, sys
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.append("../..")
+sys.path.append("..")
 import torch
 from peft import LoraConfig, get_peft_model
 import ast
 from transformers import AutoProcessor, BitsAndBytesConfig, HfArgumentParser, AutoConfig
-from trainer import QwenCLSTrainer
-from model.load_model import load_qwen_vl_sequence_classification_model
-from dataset import make_classification_data_module
-from loss import get_loss_function
-from params import DataArguments, ModelArguments, CLSArguments
-from train.train_utils import get_peft_state_maybe_zero_3, get_peft_state_non_lora_maybe_zero_3, safe_save_model_for_hf_trainer
+from src.trainer import QwenCLSTrainer
+from src.model.load_model import load_qwen_vl_sequence_classification_model
+from src.dataset.cls_dataset import make_classification_data_module
+from src.loss import get_loss_function
+from src.params import DataArguments, ModelArguments, CLSArguments
+from src.train.train_utils import get_peft_state_maybe_zero_3, get_peft_state_non_lora_maybe_zero_3, safe_save_model_for_hf_trainer
 import pathlib
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from transformers import EarlyStoppingCallback
@@ -54,13 +57,46 @@ def set_requires_grad(parameters, requires_grad):
     for p in parameters:
         p.requires_grad = requires_grad
 
+
+def print_model_parameters(model):
+    total_params = 0
+    trainable_params = 0
+
+    header = f"{'Name':60} {'Shape':20} {'Params':12} {'Trainable':10} {'Memory(MB)':10}"
+    print(header)
+    print("-" * len(header))
+
+    for name, param in model.named_parameters():
+        num_params = param.numel()
+        #print("Nparm",num_params)
+        mem_mb = num_params * param.element_size() / (1024 ** 2)
+        print(num_params * param.element_size())
+
+        total_params += num_params
+        if param.requires_grad:
+            trainable_params += num_params
+
+        print(
+            f"{name:60} "
+            f"{str(list(param.shape)):20} "
+            f"{num_params:<12} "
+            f"{str(param.requires_grad):10} "
+            f"{mem_mb:.4f}"
+        )
+        #print("Parms to train: ", trainable_params)
+
+
 def configure_vision_tower(model, training_args, compute_dtype, device):
     vision_model_params = model.visual.parameters()
     set_requires_grad(vision_model_params, not training_args.freeze_vision_tower)
+    print("VISUAL:")
+    print_model_parameters(model.visual)
     
     # Handle merger specifically
     merger_params = model.visual.merger.parameters()
     set_requires_grad(merger_params, not training_args.freeze_merger)
+    print("VISUAL - MERGER:")
+    print_model_parameters(model.visual.merger)
 
     if hasattr(model.visual, "deepstack_merger_list"):
         deepstack_merger_list_params = model.visual.deepstack_merger_list.parameters()
@@ -69,6 +105,8 @@ def configure_vision_tower(model, training_args, compute_dtype, device):
 def configure_llm(model, training_args):
     llm_params = model.language_model.parameters()
     set_requires_grad(llm_params, not training_args.freeze_llm)
+    print("LANGUAGE MODEL")
+    print_model_parameters(model.language_model)
 
 def unfreeze_topk_layers(model, k_llm: int = 0, k_vis: int = 0):
     if k_llm and hasattr(model, "language_model") and hasattr(model.language_model, "layers"):
@@ -86,8 +124,14 @@ def train():
 
     parser = HfArgumentParser(
         (ModelArguments, DataArguments, CLSArguments))
-    
+
+
     model_args, data_args, training_args = parser.parse_args_into_dataclasses()
+    print("Model Args:", model_args)
+    print("Data args:", data_args)
+    print("Training Args:", training_args)
+
+
     
     if training_args.lora_enable and not training_args.freeze_llm:
         raise ValueError("If `lora_enable` is True, `freeze_llm` must also be True.")
@@ -132,6 +176,7 @@ def train():
     cfg.mlp_head_hidden_dim = training_args.mlp_head_dim
     cfg.mlp_head_dropout = training_args.mlp_head_dropout
     cfg.num_labels = training_args.num_labels
+    cfg.pooling = training_args.pooling # Added Cris
 
     model = load_qwen_vl_sequence_classification_model(
         model_args.model_id,
@@ -185,6 +230,7 @@ def train():
             task_type="CAUSAL_LM",
         )
         rank0_print("Adding LoRA to the model...")
+        print(peft_config)
         model = get_peft_model(model, peft_config)
 
         # Peft maodel makes vision tower and merger freezed again.

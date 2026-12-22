@@ -3,6 +3,7 @@
 # MODEL_NAME="Qwen/Qwen2-VL-7B-Instruct"
 # MODEL_NAME="Qwen/Qwen2-VL-2B-Instruct"
 # MODEL_NAME="Qwen/Qwen3.5-4B"
+#MODEL_NAME="Qwen/Qwen2.5-VL-7B-Instruct"
 MODEL_NAME="Qwen/Qwen2.5-VL-3B-Instruct"
 
 # If you want to set the min pixels and max pixels for Qwen3-VL, You should set as (N * 32 * 32)

@@ -25,14 +25,14 @@ from transformers.models.qwen3_5_moe.modeling_qwen3_5_moe import (
     Qwen3_5MoePreTrainedModel,
     Qwen3_5MoeModel,
 )
-from train.monkey_patch_forward import (
+from src.train.monkey_patch_forward import (
     replace_qwen2_5_with_mixed_modality_forward,
     replace_qwen3_5_moe_with_mixed_modality_forward,
     replace_qwen3_5_with_mixed_modality_forward,
     replace_qwen3_with_mixed_modality_forward,
     replace_qwen_2_with_mixed_modality_forward,
 )
-from train.monkey_patch_vision import replace_qwen2_5_vision
+from src.train.monkey_patch_vision import replace_qwen2_5_vision
 
 replace_qwen_2_with_mixed_modality_forward()
 replace_qwen2_5_with_mixed_modality_forward()
@@ -241,7 +241,10 @@ class Qwen2_5_VLForSequenceClassification(Qwen2_5_VLPreTrainedModel):
         self.num_labels = config.num_labels
         bridge_h = config.mlp_head_hidden_dim
         bridge_p = config.mlp_head_dropout
+        print("BRIDGE - I THINK MERGER (CRIS COMMENT):", bridge_h)
         self.model = Qwen2_5_VLModel(config)
+        self.pooling = config.pooling
+
         
         self.bridge = None
         hidden_size = _get_text_hidden_size(config)
@@ -257,6 +260,7 @@ class Qwen2_5_VLForSequenceClassification(Qwen2_5_VLPreTrainedModel):
             in_dim = bridge_h
             
         self.score = nn.Linear(in_dim, self.num_labels, bias=False)
+        print("SCORER SIZE (CRIS COMMENT): ", in_dim)
         nn.init.normal_(self.score.weight, std=1e-3)
 
         self.loss_fn = None
@@ -341,8 +345,10 @@ class Qwen2_5_VLForSequenceClassification(Qwen2_5_VLPreTrainedModel):
         )
 
         hidden_states = outputs.last_hidden_state
+        #print("BRIDGE",self.bridge)
         feats = self.bridge(hidden_states) if self.bridge is not None else hidden_states
-
+        print("HS:", hidden_states.shape) # [4, 4117 (timesteps), 2058 (scorer)
+        print("feats:", hidden_states.shape)
 
         if input_ids is not None:
             batch_size, _ = input_ids.shape[:2]
@@ -366,10 +372,27 @@ class Qwen2_5_VLForSequenceClassification(Qwen2_5_VLPreTrainedModel):
                 sequence_lengths = (token_indices * non_pad_mask).argmax(dim=-1)
             else:
                 sequence_lengths = torch.full((batch_size,), -1, device=feats.device)
-        
-        
-        pooled_feats = feats[torch.arange(batch_size, device=feats.device), sequence_lengths]
-        pooled_logits = self.score(pooled_feats)
+
+
+        print("Seq. lengths:",sequence_lengths)
+        print("Pooling: ", self.pooling)
+        if(self.pooling == "lastHidden"):
+            pooled_feats = feats[torch.arange(batch_size, device=feats.device), sequence_lengths] # Take the last step of the sequence as predictor for the scorer
+        elif(self.pooling == "max"):
+            pooled_feats = torch.max(feats, dim=1) # Max pooling
+        elif (self.pooling == "avg"):
+            pooled_feats = torch.mean(feats, dim=1)  # Max pooling
+        elif (self.pooling == "timeLinearWeighedPool"):
+            weights = torch.arange(1, sequence_lengths + 1, device=feats.device, dtype=feats.dtype)
+            weights = weights / weights.sum()
+            pooled_feats = (feats * weights.view(1, sequence_lengths, 1)).sum(dim=1)
+        else:
+            pooled_feats = feats[torch.arange(batch_size,device=feats.device), sequence_lengths]  # DEFAULT: Take the last step of the sequence as predictor for the scorer
+
+        print("[CRIS] Pooled (right now taken the last hidden state not pooling per-se):", pooled_feats.shape)
+        pooled_logits = self.score(pooled_feats) # self.score(pooled_feats) # Original: self.score(pooled_feats) > keep only the last timestep //
+        print("[CRIS] Logits:", pooled_logits.shape)
+        print("[CRIS] Labels:", labels.shape)
 
         loss: Optional[torch.Tensor] = None
         

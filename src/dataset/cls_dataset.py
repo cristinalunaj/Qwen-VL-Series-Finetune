@@ -7,8 +7,8 @@ import ujson as json
 from torch.utils.data import Dataset
 from qwen_vl_utils import process_vision_info
 
-from params import DataArguments
-from constants import (
+from src.params import DataArguments
+from src.constants import (
     SYSTEM_MESSAGE,
 )
 
@@ -20,10 +20,27 @@ from .data_utils import (
     use_default_system_message,
 )
 
+# CLASS_2_ID = {
+#     "A": 0,
+#     "B": 1
+# }
+
+## BIGEKO:
 CLASS_2_ID = {
-    "A": 0,
-    "B": 1
+    "SAD": 0,
+    "ANGRY": 1,
+    "HAPPY": 2,
+    "CALM": 3,
 }
+
+## CREMA D
+# CLASS_2_ID = {"SAD":0,
+#               "FEAR":1,
+#                "HAPPY":2,
+#                "DISGUST":3,
+#                "NEUTRAL":4,
+#                "ANGRY":5}
+
 
 USER_MESSAGE = """Enter your prompt here. This will be used when your data does not have a prompt field."""
 
@@ -42,6 +59,7 @@ def get_image_content(image_path, min_pixel, max_pixel, width, height):
     return content
 
 def get_video_content(video_path, min_pixels, max_pixels, width, height, fps, nframes):
+
     content = {
         "type": "video", 
         "video": video_path,
@@ -118,8 +136,11 @@ class ClassificationDataset(Dataset):
                 contents.append(get_image_content(image_file, self.image_min_pixel, self.image_max_pixel, self.image_resized_w, self.image_resized_h))
 
         elif "video" in sources:
+            #print(sources)
             video_files = sources["video"]
             video_folder = self.data_args.image_folder
+            #print("SELF:", self)
+            #print("Video Folder: ", video_folder)
 
             if isinstance(video_files, str):
                 video_files = [video_files]
@@ -131,8 +152,8 @@ class ClassificationDataset(Dataset):
                         video_file = os.path.join(video_folder, video_file)
                     frame_paths.append(video_file)
             
-            contents.append(get_video_content(frame_paths, self.video_min_pixel, self.video_max_pixel, self.video_resized_w, self.video_resized_h, self.fps, self.nframes))
-
+            contents.append(get_video_content(frame_paths, sources["min_pixels"], sources["max_pixels"], 256, 256, sources["nframes"], sources["nframes"])) #self.nframes
+        #print(contents)
         if "prompt" in sources:
             text_content = {"type": "text", "text": sources["prompt"]}
 
@@ -157,7 +178,10 @@ class ClassificationDataset(Dataset):
             for key, value in video_kwargs.items()
             if value is not None and value != []
         }
-
+        #print("Video args:", video_kwargs)
+        #print("IMGS:",image_inputs)
+        #print("VIDEOS: ",video_inputs)
+        #print("dataDict BEFORE Loaded: ")
         data_dict = self.processor(
             text=text,
             images=image_inputs,
@@ -165,6 +189,7 @@ class ClassificationDataset(Dataset):
             return_tensors="pt",
             **video_kwargs
         )
+        #print("dataDict AFTER Loaded: ")
         mm_token_type_ids = get_mm_token_type_ids(data_dict, data_dict["input_ids"])
 
         labels = [torch.tensor(CLASS_2_ID[sources["label"]], dtype=torch.long)]
@@ -181,7 +206,8 @@ class ClassificationDataset(Dataset):
         for key, value in data_dict.items():  # cast data dtype for paligemma
             if torch.is_tensor(value) and torch.is_floating_point(value):
                 data_dict[key] = value.to(self.compute_dtype)
-        
+        #print("returning dict")
+        #print(data_dict)
         return data_dict
 
 class DataCollatorForClassificationDataset(object):

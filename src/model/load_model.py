@@ -4,14 +4,14 @@ from typing import Any
 
 from transformers import AutoConfig, AutoModelForImageTextToText, PretrainedConfig
 
-from model.modeling_cls import (
+from src.model.modeling_cls import (
     Qwen2VLForSequenceClassification,
     Qwen2_5_VLForSequenceClassification,
     Qwen3VLForSequenceClassification,
     Qwen3_5ForSequenceClassification,
     Qwen3_5MoeForSequenceClassification,
 )
-from train.monkey_patch_forward import (
+from src.train.monkey_patch_forward import (
     replace_qwen2_5_with_mixed_modality_forward,
     replace_qwen3_5_moe_with_mixed_modality_forward,
     replace_qwen3_5_with_mixed_modality_forward,
@@ -19,7 +19,7 @@ from train.monkey_patch_forward import (
     replace_qwen3_with_mixed_modality_forward,
     replace_qwen_2_with_mixed_modality_forward,
 )
-from train.monkey_patch_vision import replace_qwen2_5_vision
+from src.train.monkey_patch_vision import replace_qwen2_5_vision
 
 _GENERATION_MODEL_TYPES = {
     "qwen2_vl",

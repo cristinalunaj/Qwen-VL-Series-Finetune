@@ -6,7 +6,7 @@ from transformers import AutoConfig
 
 from qwen_vl_utils import process_vision_info
 
-from constants import (
+from src.constants import (
     DEFAULT_IMAGE_TOKEN,
     DEFAULT_VIDEO_TOKEN,
     LLAVA_IMAGE_TOKEN,

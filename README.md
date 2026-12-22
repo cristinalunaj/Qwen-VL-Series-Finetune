@@ -852,3 +852,18 @@ This project is based on
 - [Qwen2-VL-7B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-7B-Instruct): Awesome pretrained MLLM based on Qwen2.
 - [Liger-Kernel](https://github.com/linkedin/Liger-Kernel): Collection of Tirton kernels designed specifically for LLM training.
 - [VLM-R1](https://github.com/om-ai-lab/VLM-R1): Open-source project of Reinforcement Learning with VLMs.
+
+
+
+
+## Final notes (Cris)
+
+Change label in cls_dataset.py per dataset
+
+
+Run & train algorithms:
+bash /home/cristinalunaj/PycharmProjects/Qwen-VL-Series-Finetune/scripts/finetune_cls_bigeko.sh
+Add: 
+--do_train
+--do_eval
+--do_predict

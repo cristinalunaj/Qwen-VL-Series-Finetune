@@ -24,7 +24,7 @@ from typing import Optional, Callable
 from functools import partial
 from torch.utils.data import Dataset
 
-from train.train_utils import get_peft_state_non_lora_maybe_zero_3
+from src.train.train_utils import get_peft_state_non_lora_maybe_zero_3
 
 def maybe_zero_3(param, ignore_status=False, name=None):
     from deepspeed import zero
@@ -43,6 +43,7 @@ def maybe_zero_3(param, ignore_status=False, name=None):
 class QwenCLSTrainer(Trainer):
 
     def __init__(self, *args, sampler=None, train_data_collator=None, eval_data_collator=None, **kwargs):
+        print("[CRIS] This is the trained/sampler")
         self._custom_sampler = sampler
         self._train_data_collator = train_data_collator
         self._eval_data_collator = eval_data_collator
@@ -153,6 +154,7 @@ class QwenCLSTrainer(Trainer):
             if self.args.head_lr is not None:
                 lr_mapper["score"] = self.args.head_lr
                 head_parameters = [name for name, _ in opt_model.named_parameters() if "score" in name]
+
 
             if len(lr_mapper) > 0:
                 special_lr_parameters = merger_parameters + visual_parameters + head_parameters
